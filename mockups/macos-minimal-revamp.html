@@ -1,0 +1,655 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>duee — macOS monochrome concept</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --desktop-a: #d9d9d9;
+      --desktop-b: #b9b9b9;
+      --panel: rgb(248 248 248 / 88%);
+      --panel-solid: #f4f4f4;
+      --ink: #171717;
+      --secondary: #686868;
+      --tertiary: #979797;
+      --line: rgb(0 0 0 / 12%);
+      --line-strong: rgb(0 0 0 / 20%);
+      --hover: rgb(0 0 0 / 4%);
+      --pressed: rgb(0 0 0 / 8%);
+      --control: rgb(255 255 255 / 64%);
+      --shadow: 0 28px 70px rgb(0 0 0 / 24%), 0 2px 10px rgb(0 0 0 / 13%);
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --desktop-a: #3a3a3a;
+      --desktop-b: #1e1e1e;
+      --panel: rgb(28 28 28 / 88%);
+      --panel-solid: #242424;
+      --ink: #f2f2f2;
+      --secondary: #adadad;
+      --tertiary: #777;
+      --line: rgb(255 255 255 / 13%);
+      --line-strong: rgb(255 255 255 / 21%);
+      --hover: rgb(255 255 255 / 5%);
+      --pressed: rgb(255 255 255 / 9%);
+      --control: rgb(255 255 255 / 8%);
+      --shadow: 0 30px 80px rgb(0 0 0 / 48%), 0 2px 12px rgb(0 0 0 / 32%);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 68% 16%, rgb(255 255 255 / 34%), transparent 32%),
+        linear-gradient(145deg, var(--desktop-a), var(--desktop-b));
+      font-family: var(--font);
+      color: var(--ink);
+      padding: 24px;
+    }
+
+    button, input { font: inherit; color: inherit; }
+    button { cursor: default; }
+
+    .desktop-mark {
+      position: fixed;
+      left: 24px;
+      bottom: 20px;
+      color: rgb(255 255 255 / 58%);
+      font-size: 11px;
+      font-weight: 550;
+      letter-spacing: 0.01em;
+      text-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+      user-select: none;
+    }
+
+    .window {
+      width: 418px;
+      height: min(582px, calc(100dvh - 48px));
+      border: 0.5px solid var(--line-strong);
+      border-radius: 18px;
+      overflow: hidden;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(32px) saturate(0.15);
+      -webkit-backdrop-filter: blur(32px) saturate(0.15);
+      display: grid;
+      grid-template-rows: auto auto 1px minmax(0, 1fr) auto;
+      transition: height 260ms cubic-bezier(.16, 1, .3, 1), width 260ms cubic-bezier(.16, 1, .3, 1);
+      position: relative;
+    }
+
+    .window.collapsed {
+      width: 330px;
+      height: 68px;
+      grid-template-rows: 1fr;
+    }
+
+    .window.collapsed .composer,
+    .window.collapsed .divider,
+    .window.collapsed .task-scroll,
+    .window.collapsed .footer,
+    .window.collapsed .settings-panel { display: none; }
+
+    .window.collapsed .header { padding-block: 12px; }
+    .window.collapsed .header-copy { display: block; }
+    .window.collapsed .collapse-summary { display: block; }
+
+    .header {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      padding: 15px 16px 11px 18px;
+      user-select: none;
+    }
+
+    .header-copy { min-width: 0; }
+
+    .brand {
+      margin: 0;
+      font-size: 23px;
+      font-weight: 650;
+      letter-spacing: -0.035em;
+      line-height: 1.04;
+    }
+
+    .summary {
+      margin: 4px 0 0;
+      color: var(--secondary);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+    }
+
+    .collapse-summary {
+      display: none;
+      margin: 3px 0 0;
+      color: var(--secondary);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .header-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .circle-button {
+      width: 29px;
+      height: 29px;
+      border: 0.5px solid var(--line-strong);
+      border-radius: 50%;
+      background: var(--control);
+      display: grid;
+      place-items: center;
+      padding: 0;
+      color: var(--secondary);
+      transition: background 120ms ease, color 120ms ease, transform 120ms ease;
+    }
+
+    .circle-button:hover { color: var(--ink); background: var(--pressed); }
+    .circle-button:active { transform: scale(.94); }
+
+    .composer {
+      margin: 3px 14px 14px;
+      min-height: 49px;
+      display: grid;
+      grid-template-columns: auto 1px minmax(0, 1fr) auto;
+      align-items: center;
+      border: 0.5px solid var(--line-strong);
+      border-radius: 12px;
+      background: var(--control);
+      box-shadow: 0 1px 0 rgb(255 255 255 / 34%) inset;
+      overflow: hidden;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+
+    .composer:focus-within {
+      border-color: color-mix(in srgb, var(--ink) 42%, transparent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 8%, transparent);
+    }
+
+    .date-button {
+      height: 48px;
+      min-width: 72px;
+      border: 0;
+      background: transparent;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--secondary);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .date-button:hover { color: var(--ink); background: var(--hover); }
+
+    .composer-rule { width: 1px; height: 22px; background: var(--line); }
+
+    .task-input {
+      min-width: 0;
+      width: 100%;
+      height: 48px;
+      padding: 0 12px;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .task-input::placeholder { color: var(--tertiary); opacity: 1; }
+
+    .add-button {
+      width: 30px;
+      height: 30px;
+      margin-right: 9px;
+      border: 0;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--ink);
+      color: var(--panel-solid);
+      opacity: .34;
+      transition: opacity 140ms ease, transform 140ms cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .composer.has-text .add-button { opacity: 1; }
+    .composer.has-text .add-button:hover { transform: translateY(-1px); }
+
+    .divider { margin: 0 18px; background: var(--line); }
+
+    .task-scroll {
+      min-height: 0;
+      overflow-y: auto;
+      padding: 15px 10px 12px;
+      scrollbar-width: none;
+    }
+
+    .task-scroll::-webkit-scrollbar { display: none; }
+
+    .section + .section { margin-top: 19px; }
+
+    .section-head {
+      height: 22px;
+      display: flex;
+      align-items: center;
+      padding: 0 9px;
+    }
+
+    .section-title {
+      margin: 0;
+      color: var(--secondary);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .055em;
+      text-transform: uppercase;
+    }
+
+    .section-count {
+      margin-left: 7px;
+      color: var(--tertiary);
+      font-size: 10px;
+    }
+
+    .task-list { list-style: none; padding: 0; margin: 0; }
+
+    .task-row {
+      min-height: 56px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 11px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      position: relative;
+      transition: background 120ms ease, transform 180ms cubic-bezier(.16, 1, .3, 1), opacity 180ms ease;
+    }
+
+    .task-row + .task-row::before {
+      content: "";
+      position: absolute;
+      left: 39px;
+      right: 9px;
+      top: 0;
+      height: .5px;
+      background: var(--line);
+    }
+
+    .task-row:hover { background: var(--hover); }
+
+    .check {
+      width: 18px;
+      height: 18px;
+      border: 1.2px solid var(--tertiary);
+      border-radius: 50%;
+      background: transparent;
+      padding: 0;
+      position: relative;
+      transition: background 140ms ease, border-color 140ms ease, transform 140ms ease;
+    }
+
+    .check:hover { border-color: var(--ink); transform: scale(1.06); }
+
+    .task-copy { min-width: 0; }
+
+    .task-name {
+      margin: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 13px;
+      font-weight: 520;
+      letter-spacing: -0.012em;
+    }
+
+    .task-meta {
+      margin: 2px 0 0;
+      color: var(--secondary);
+      font-size: 10.5px;
+      line-height: 1.25;
+    }
+
+    .task-meta.late { color: var(--ink); font-weight: 620; }
+
+    .row-end {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pin { color: var(--secondary); display: grid; place-items: center; }
+
+    .row-menu {
+      width: 25px;
+      height: 25px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--secondary);
+      opacity: 0;
+      display: grid;
+      place-items: center;
+      transition: opacity 100ms ease, background 100ms ease;
+    }
+
+    .task-row:hover .row-menu, .row-menu:focus-visible { opacity: 1; }
+    .row-menu:hover { background: var(--pressed); color: var(--ink); }
+
+    .task-row.done .check { background: var(--ink); border-color: var(--ink); }
+
+    .task-row.done .check::after {
+      content: "";
+      position: absolute;
+      left: 5.2px;
+      top: 2.8px;
+      width: 4px;
+      height: 7px;
+      border: solid var(--panel-solid);
+      border-width: 0 1.4px 1.4px 0;
+      transform: rotate(42deg);
+    }
+
+    .task-row.done .task-name {
+      color: var(--tertiary);
+      text-decoration: line-through;
+      text-decoration-thickness: .7px;
+    }
+
+    .task-row.done .task-meta { color: var(--tertiary); }
+
+    .done-toggle {
+      width: 100%;
+      height: 38px;
+      border: 0;
+      background: transparent;
+      color: var(--secondary);
+      display: flex;
+      align-items: center;
+      padding: 0 9px;
+      font-size: 10.5px;
+      font-weight: 560;
+    }
+
+    .done-toggle:hover { color: var(--ink); }
+
+    .footer {
+      height: 35px;
+      margin: 0 18px;
+      border-top: .5px solid var(--line);
+      display: flex;
+      align-items: center;
+      color: var(--tertiary);
+      font-size: 9.5px;
+    }
+
+    .footer-status { margin-left: auto; }
+
+    .footer-status::before {
+      content: "";
+      display: inline-block;
+      width: 4px;
+      height: 4px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      vertical-align: 2px;
+    }
+
+    .settings-panel {
+      position: absolute;
+      top: 50px;
+      right: 14px;
+      width: 205px;
+      padding: 8px;
+      border: .5px solid var(--line-strong);
+      border-radius: 11px;
+      background: color-mix(in srgb, var(--panel-solid) 94%, transparent);
+      box-shadow: 0 14px 34px rgb(0 0 0 / 22%);
+      opacity: 0;
+      transform: translateY(-6px) scale(.98);
+      transform-origin: top right;
+      pointer-events: none;
+      transition: opacity 120ms ease, transform 180ms cubic-bezier(.16, 1, .3, 1);
+      z-index: 4;
+    }
+
+    .settings-panel.open { opacity: 1; transform: none; pointer-events: auto; }
+
+    .setting-row {
+      min-height: 34px;
+      display: flex;
+      align-items: center;
+      padding: 0 7px;
+      border-radius: 7px;
+      font-size: 11px;
+    }
+
+    .setting-row:hover { background: var(--hover); }
+
+    .setting-action {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      padding: 0;
+    }
+
+    .setting-value { margin-left: auto; color: var(--secondary); }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translate(-50%, 12px);
+      padding: 8px 12px;
+      border: .5px solid rgb(255 255 255 / 20%);
+      border-radius: 8px;
+      background: rgb(24 24 24 / 92%);
+      color: #f2f2f2;
+      box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+      font-size: 11px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 140ms ease, transform 200ms cubic-bezier(.16, 1, .3, 1);
+    }
+
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    @media (max-height: 660px) {
+      .window { height: calc(100dvh - 32px); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="desktop-mark">Native macOS concept · no app code connected</div>
+
+  <main class="window" id="appWindow" aria-label="duee macOS mockup">
+    <header class="header">
+      <div class="header-copy">
+        <h1 class="brand">duee</h1>
+        <p class="summary">3 open · 1 overdue</p>
+        <p class="collapse-summary">3 tasks left · 1 overdue</p>
+      </div>
+      <div class="header-actions">
+        <button class="circle-button" id="collapseButton" type="button" aria-label="Collapse window" title="Collapse window">
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M4 8h8"/></svg>
+        </button>
+        <button class="circle-button" id="settingsButton" type="button" aria-label="Open settings" title="Open settings">
+          <svg width="13" height="13" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><circle cx="9" cy="9" r="2.3"/><path d="M9 2.2v1.5M9 14.3v1.5M2.2 9h1.5M14.3 9h1.5M4.2 4.2l1.05 1.05M12.75 12.75l1.05 1.05M13.8 4.2l-1.05 1.05M5.25 12.75 4.2 13.8"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <form class="composer" id="composer">
+      <button class="date-button" type="button" aria-label="Set due date">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><rect x="2.5" y="3.3" width="11" height="10" rx="2"/><path d="M5 2v2.5M11 2v2.5M2.5 6.3h11"/></svg>
+        Jul 15
+      </button>
+      <span class="composer-rule" aria-hidden="true"></span>
+      <input class="task-input" id="taskInput" type="text" placeholder="Add a task" maxlength="120" autocomplete="off" />
+      <button class="add-button" type="submit" aria-label="Add task">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></svg>
+      </button>
+    </form>
+
+    <div class="divider" aria-hidden="true"></div>
+
+    <div class="task-scroll">
+      <section class="section">
+        <header class="section-head"><h2 class="section-title">Today</h2><span class="section-count" id="todayCount">3</span></header>
+        <ul class="task-list" id="todayList">
+          <li class="task-row">
+            <button class="check" type="button" aria-label="Complete Submit travel reimbursement"></button>
+            <div class="task-copy"><p class="task-name">Submit travel reimbursement</p><p class="task-meta late">2 days late</p></div>
+            <div class="row-end"><span class="pin" title="Pinned"><svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m10.5 2 3.5 3.5-2 1.25v2.5l1.5 1.5v1H9v2.5l-1 .75-1-.75v-2.5H2.5v-1L4 9.25v-2.5L2 5.5 5.5 2h5Z"/></svg></span><button class="row-menu" type="button" aria-label="Task menu">•••</button></div>
+          </li>
+          <li class="task-row">
+            <button class="check" type="button" aria-label="Complete Review July launch copy"></button>
+            <div class="task-copy"><p class="task-name">Review July launch copy</p><p class="task-meta">due today</p></div>
+            <div class="row-end"><button class="row-menu" type="button" aria-label="Task menu">•••</button></div>
+          </li>
+          <li class="task-row">
+            <button class="check" type="button" aria-label="Complete Book dentist appointment"></button>
+            <div class="task-copy"><p class="task-name">Book dentist appointment</p><p class="task-meta">due today</p></div>
+            <div class="row-end"><button class="row-menu" type="button" aria-label="Task menu">•••</button></div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <header class="section-head"><h2 class="section-title">Next</h2><span class="section-count">2</span></header>
+        <ul class="task-list">
+          <li class="task-row">
+            <button class="check" type="button" aria-label="Complete Send revised proposal"></button>
+            <div class="task-copy"><p class="task-name">Send revised proposal</p><p class="task-meta">tomorrow</p></div>
+            <div class="row-end"><button class="row-menu" type="button" aria-label="Task menu">•••</button></div>
+          </li>
+          <li class="task-row">
+            <button class="check" type="button" aria-label="Complete Renew passport"></button>
+            <div class="task-copy"><p class="task-name">Renew passport</p><p class="task-meta">Aug 12</p></div>
+            <div class="row-end"><button class="row-menu" type="button" aria-label="Task menu">•••</button></div>
+          </li>
+        </ul>
+      </section>
+
+      <button class="done-toggle" type="button">›&nbsp;&nbsp; Done &nbsp;4</button>
+    </div>
+
+    <footer class="footer"><span>Return to add</span><span class="footer-status">synced</span></footer>
+
+    <aside class="settings-panel" id="settingsPanel" aria-label="Quick settings">
+      <div class="setting-row"><span>Minimal mode</span><span class="setting-value">Off</span></div>
+      <div class="setting-row"><button class="setting-action" id="themeButton" type="button">Toggle appearance</button><span class="setting-value">⌘⇧A</span></div>
+      <div class="setting-row"><span>Transparency</span><span class="setting-value">78%</span></div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status">Task completed</div>
+
+  <script>
+    const root = document.documentElement;
+    const windowEl = document.querySelector('#appWindow');
+    const collapseButton = document.querySelector('#collapseButton');
+    const settingsButton = document.querySelector('#settingsButton');
+    const settingsPanel = document.querySelector('#settingsPanel');
+    const themeButton = document.querySelector('#themeButton');
+    const composer = document.querySelector('#composer');
+    const taskInput = document.querySelector('#taskInput');
+    const todayList = document.querySelector('#todayList');
+    const todayCount = document.querySelector('#todayCount');
+    const toast = document.querySelector('#toast');
+    let toastTimer;
+
+    collapseButton.addEventListener('click', () => {
+      const collapsed = windowEl.classList.toggle('collapsed');
+      collapseButton.setAttribute('aria-label', collapsed ? 'Expand window' : 'Collapse window');
+      settingsPanel.classList.remove('open');
+    });
+
+    settingsButton.addEventListener('click', () => settingsPanel.classList.toggle('open'));
+
+    themeButton.addEventListener('click', () => {
+      root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      settingsPanel.classList.remove('open');
+    });
+
+    taskInput.addEventListener('input', () => composer.classList.toggle('has-text', Boolean(taskInput.value.trim())));
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 1400);
+    }
+
+    function bindCheck(button) {
+      button.addEventListener('click', () => {
+        const row = button.closest('.task-row');
+        row.classList.toggle('done');
+        showToast(row.classList.contains('done') ? 'Task completed' : 'Task restored');
+      });
+    }
+
+    document.querySelectorAll('.check').forEach(bindCheck);
+
+    composer.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const text = taskInput.value.trim();
+      if (!text) return;
+
+      const item = document.createElement('li');
+      item.className = 'task-row';
+
+      const check = document.createElement('button');
+      check.className = 'check';
+      check.type = 'button';
+      check.setAttribute('aria-label', `Complete ${text}`);
+
+      const copy = document.createElement('div');
+      copy.className = 'task-copy';
+      const name = document.createElement('p');
+      name.className = 'task-name';
+      name.textContent = text;
+      const meta = document.createElement('p');
+      meta.className = 'task-meta';
+      meta.textContent = 'due today';
+      copy.append(name, meta);
+
+      const end = document.createElement('div');
+      end.className = 'row-end';
+      const menu = document.createElement('button');
+      menu.className = 'row-menu';
+      menu.type = 'button';
+      menu.setAttribute('aria-label', 'Task menu');
+      menu.textContent = '•••';
+      end.append(menu);
+
+      item.append(check, copy, end);
+      todayList.prepend(item);
+      bindCheck(check);
+      todayCount.textContent = String(todayList.children.length);
+      taskInput.value = '';
+      composer.classList.remove('has-text');
+      taskInput.focus();
+      showToast('Task added');
+    });
+  </script>
+</body>
+</html>

@@ -15,12 +15,162 @@ struct TaskComposerView: View {
 
     @FocusState private var isTaskFieldFocused: Bool
     @State private var isComposerHovered = false
+    @State private var isDatePickerPresented = false
 
     private var canAdd: Bool {
         !taskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
+#if os(macOS)
+        macOSBody
+#else
+        iOSBody
+#endif
+    }
+
+#if os(macOS)
+    private var macOSBody: some View {
+        HStack(spacing: 0) {
+            Button {
+                isTaskFieldFocused = false
+                isDatePickerPresented.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 10.5, weight: .medium))
+
+                    Text(macOSDueDateLabel)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 72, minHeight: 46)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
+            .accessibilityLabel("Set due date")
+            .popover(isPresented: $isDatePickerPresented, arrowEdge: .bottom) {
+                macOSDatePopover
+            }
+
+            Rectangle()
+                .fill(composerStroke.opacity(0.72))
+                .frame(width: 0.5, height: 22)
+
+            TextField("Add a task", text: $taskText)
+                .textFieldStyle(.plain)
+                .font(.system(size: 13, weight: .medium))
+                .focused($isTaskFieldFocused)
+                .onSubmit(addTask)
+                .onExitCommand {
+                    isTaskFieldFocused = false
+                    NSApp.keyWindow?.makeFirstResponder(nil)
+                }
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .accessibilityLabel("Task text")
+
+            Button(action: addTask) {
+                Image(systemName: "arrow.up")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(addButtonForeground)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(addButtonFill))
+                    .overlay(Circle().stroke(addButtonStroke, lineWidth: 0.55))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canAdd)
+            .opacity(canAdd ? 1 : 0.58)
+            .scaleEffect(canAdd ? 1 : 0.96)
+            .padding(.trailing, 8)
+            .keyboardShortcut(.return, modifiers: [])
+            .accessibilityLabel("Add task")
+        }
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(composerFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(composerStroke, lineWidth: isTaskFieldFocused ? 0.9 : 0.55)
+        )
+        .shadow(color: composerShadow, radius: isTaskFieldFocused ? 5 : 2, x: 0, y: 1)
+        .animation(.easeOut(duration: 0.15), value: isTaskFieldFocused)
+        .animation(.easeOut(duration: 0.15), value: canAdd)
+        .animation(.easeOut(duration: 0.15), value: hasDueDate)
+    }
+
+    private var macOSDueDateLabel: String {
+        guard hasDueDate else { return "No date" }
+        return dueDate.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    private var macOSDateSelection: Binding<Date> {
+        Binding(
+            get: { dueDate },
+            set: { newDate in
+                hasDueDate = true
+                dueDate = Calendar.current.startOfDay(for: newDate)
+            }
+        )
+    }
+
+    private var macOSDatePopover: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Due date")
+                    .font(.system(size: 13, weight: .semibold))
+
+                Spacer(minLength: 16)
+
+                if hasDueDate {
+                    Text(macOSDueDateLabel)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            DatePicker(
+                "Due date",
+                selection: macOSDateSelection,
+                displayedComponents: [.date]
+            )
+            .labelsHidden()
+            .datePickerStyle(.graphical)
+
+            Divider()
+
+            HStack(spacing: 8) {
+                Button("No date") {
+                    hasDueDate = false
+                    isDatePickerPresented = false
+                }
+
+                Spacer(minLength: 12)
+
+                Button("Today") {
+                    hasDueDate = true
+                    dueDate = Calendar.current.startOfDay(for: .now)
+                }
+
+                Button("Done") {
+                    isDatePickerPresented = false
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .padding(14)
+        .frame(width: 270)
+        .tint(colorScheme == .dark ? .white.opacity(0.9) : .black.opacity(0.86))
+    }
+#endif
+
+    private var iOSBody: some View {
         HStack(spacing: 7) {
             dateField
 
