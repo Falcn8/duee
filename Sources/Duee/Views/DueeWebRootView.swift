@@ -27,10 +27,11 @@ struct DueeWebRootView: View {
     @State private var editingHasDueDate = true
     @State private var isShowingSettings = false
     @State private var isCollapsed = false
-    @State private var expandedWindowHeight: CGFloat = 470
+    @State private var expandedWindowHeight: CGFloat = 560
     @State private var collapseAnchorBottomY: CGFloat?
     @State private var recentlyAddedTaskIDs: Set<UUID> = []
     @State private var visibleCompletedTaskCount = 6
+    @State private var isDoneExpanded = false
     @Namespace private var rowAnimation
 
     private var effectiveCollapsed: Bool {
@@ -42,7 +43,7 @@ struct DueeWebRootView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 0) {
             header
 
             if !effectiveCollapsed {
@@ -54,10 +55,9 @@ struct DueeWebRootView: View {
             maxHeight: .infinity,
             alignment: effectiveCollapsed ? .leading : .topLeading
         )
-        .padding(.top, effectiveCollapsed ? 4 : 11)
-        .padding(.leading, 18)
-        .padding(.trailing, 18)
-        .padding(.bottom, effectiveCollapsed ? 4 : 18)
+        .padding(.top, effectiveCollapsed ? 4 : 10)
+        .padding(.horizontal, effectiveCollapsed ? 14 : 14)
+        .padding(.bottom, effectiveCollapsed ? 4 : 0)
         .background(.clear)
         .tint(interfaceAccent)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -107,52 +107,65 @@ struct DueeWebRootView: View {
     @ViewBuilder
     private var content: some View {
         if store.showVerifySentPage {
-            DueeWebVerifyEmailCard(store: store) {
-                Task {
-                    await store.bootstrap(baseURL: apiBaseURL)
-                }
-            }
-
-            if !store.statusMessage.isEmpty {
-                DueeWebStatusBanner(message: store.statusMessage, kind: store.statusKind)
-            }
-        } else if !store.isSignedIn {
-            DueeWebAuthCard(store: store)
-
-            if !store.statusMessage.isEmpty {
-                DueeWebStatusBanner(message: store.statusMessage, kind: store.statusKind)
-            }
-        } else {
-            if !store.statusMessage.isEmpty {
-                DueeWebStatusBanner(message: store.statusMessage, kind: store.statusKind)
-            }
-
-            TaskComposerView(
-                dueDate: $draftDueDate,
-                hasDueDate: $draftHasDueDate,
-                taskText: $draftText,
-                onAdd: createTask
-            )
-            .opacity(store.isMutating ? 0.92 : 1)
-
-            Divider()
-                .opacity(0.35)
-
-            if store.isBootstrapping && activeTasks.isEmpty && completedTasks.isEmpty {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            } else {
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        activeSection
-
-                        if !minimalMode && !completedTasks.isEmpty {
-                            doneSection
-                        }
+            VStack(alignment: .leading, spacing: 10) {
+                DueeWebVerifyEmailCard(store: store) {
+                    Task {
+                        await store.bootstrap(baseURL: apiBaseURL)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 2)
                 }
+
+                if !store.statusMessage.isEmpty {
+                    DueeWebStatusBanner(message: store.statusMessage, kind: store.statusKind)
+                }
+            }
+            .padding(.bottom, 14)
+        } else if !store.isSignedIn {
+            VStack(alignment: .leading, spacing: 10) {
+                DueeWebAuthCard(store: store)
+
+                if !store.statusMessage.isEmpty {
+                    DueeWebStatusBanner(message: store.statusMessage, kind: store.statusKind)
+                }
+            }
+            .padding(.bottom, 14)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                if !store.statusMessage.isEmpty {
+                    DueeWebStatusBanner(message: store.statusMessage, kind: store.statusKind)
+                        .padding(.bottom, 10)
+                }
+
+                TaskComposerView(
+                    dueDate: $draftDueDate,
+                    hasDueDate: $draftHasDueDate,
+                    taskText: $draftText,
+                    onAdd: createTask
+                )
+                .opacity(store.isMutating ? 0.9 : 1)
+
+                Divider()
+                    .opacity(0.32)
+                    .padding(.top, 13)
+
+                if store.isBootstrapping && activeTasks.isEmpty && completedTasks.isEmpty {
+                    ProgressView()
+                        .controlSize(.small)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                } else {
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            activeSection
+
+                            if !minimalMode && !completedTasks.isEmpty {
+                                doneSection
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 13)
+                    }
+                }
+
+                footer
             }
         }
     }
@@ -165,6 +178,23 @@ struct DueeWebRootView: View {
         tasks
             .filter { !$0.isCompleted }
             .sorted(by: dueDateAscending)
+    }
+
+    private var todayTasks: [DueeTask] {
+        let endOfToday = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: .now)) ?? .now
+        return activeTasks.filter { task in
+            task.hasDueDate && task.dueDate < endOfToday
+        }
+    }
+
+    private var nextTasks: [DueeTask] {
+        let todayTaskIDs = Set(todayTasks.map(\.id))
+        return activeTasks.filter { !todayTaskIDs.contains($0.id) }
+    }
+
+    private var overdueTaskCount: Int {
+        let today = Calendar.current.startOfDay(for: .now)
+        return activeTasks.filter { $0.hasDueDate && $0.dueDate < today }.count
     }
 
     private var completedTasks: [DueeTask] {
@@ -284,6 +314,19 @@ struct DueeWebRootView: View {
         return "\(activeTasks.count) \(taskWord(for: activeTasks.count)) left"
     }
 
+    private var expandedSummaryText: String {
+        guard store.isSignedIn, !store.showVerifySentPage else {
+            return collapsedSummaryText
+        }
+
+        guard !activeTasks.isEmpty else { return "all clear" }
+
+        if overdueTaskCount > 0 {
+            return "\(activeTasks.count) open · \(overdueTaskCount) overdue"
+        }
+        return "\(activeTasks.count) open"
+    }
+
     private func taskWord(for count: Int) -> String {
         count == 1 ? "task" : "tasks"
     }
@@ -291,67 +334,74 @@ struct DueeWebRootView: View {
     private var header: some View {
 #if os(macOS)
         HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("duee")
+                    .font(.system(size: isCollapsed ? 20 : 23, weight: .semibold))
+                    .tracking(-0.35)
+
+                Text(isCollapsed ? collapsedSummaryText : expandedSummaryText)
+                    .font(.system(size: isCollapsed ? 10 : 10.5, weight: .regular))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+
+            Spacer(minLength: 8)
+
             if isCollapsed {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("duee")
-                        .font(.system(size: 20, weight: .semibold))
-                        .tracking(0.1)
-
-                    Text(collapsedSummaryText)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-
-                Spacer(minLength: 6)
-
                 headerCircleButton(
                     systemImage: "xmark",
                     accessibilityText: "Hide window from screen",
+                    size: 29,
                     action: hideWindowFromScreen
                 )
             } else {
-                Text("duee")
-                    .font(.system(size: 24, weight: .semibold))
-                    .tracking(0.1)
-
-                Spacer(minLength: 8)
-
-                if store.isSignedIn && !store.showVerifySentPage {
-                    headerCircleButton(
-                        systemImage: "arrow.clockwise",
-                        accessibilityText: "Refresh tasks"
-                    ) {
-                        Task {
-                            await store.refreshTasks()
-                        }
-                    }
-
-                    headerCircleButton(
-                        systemImage: "rectangle.portrait.and.arrow.right",
-                        accessibilityText: "Sign out"
-                    ) {
-                        Task {
-                            await store.signOut()
-                        }
-                    }
-                }
-
                 headerCircleButton(
                     systemImage: "minus",
                     accessibilityText: "Minimize to title only",
+                    size: 29,
                     action: toggleCollapsedMode
                 )
 
-                headerCircleButton(
-                    systemImage: "gearshape",
-                    accessibilityText: "Open settings"
-                ) {
-                    isShowingSettings = true
+                Menu {
+                    Button {
+                        isShowingSettings = true
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+
+                    if store.isSignedIn && !store.showVerifySentPage {
+                        Divider()
+
+                        Button {
+                            Task { await store.refreshTasks() }
+                        } label: {
+                            Label("Refresh tasks", systemImage: "arrow.clockwise")
+                        }
+
+                        Button {
+                            Task { await store.signOut() }
+                        } label: {
+                            Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 10.75, weight: .medium))
+                        .foregroundStyle(.secondary)
                 }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(width: 29, height: 29)
+                .background(Circle().fill(headerButtonFill))
+                .overlay(Circle().stroke(headerButtonStroke, lineWidth: 0.55))
+                .contentShape(Circle())
+                .accessibilityLabel("Open app menu")
             }
         }
+        .frame(minHeight: isCollapsed ? 40 : 58)
+        .padding(.horizontal, 4)
+        .padding(.bottom, isCollapsed ? 0 : 3)
 #else
         EmptyView()
 #endif
@@ -366,44 +416,97 @@ struct DueeWebRootView: View {
                         ? "Add your first task above."
                         : "Everything is completed."
                 )
+                .padding(.top, 2)
             } else {
-                Text("Upcoming")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 2)
-                    .padding(.bottom, 2)
+                VStack(alignment: .leading, spacing: 17) {
+                    if !todayTasks.isEmpty {
+                        taskSection(title: "Today", tasks: todayTasks)
+                    }
 
-                ForEach(activeTasks) { task in
-                    TaskRowView(
-                        task: task,
-                        namespace: rowAnimation,
-                        isNewlyAdded: recentlyAddedTaskIDs.contains(task.id),
-                        onToggle: { toggleCompletion(for: task) },
-                        onTogglePin: { togglePinned(for: task) },
-                        onEdit: { beginEditing(task) },
-                        onDelete: { deleteTask(task) }
-                    )
-                    .transition(
-                        .asymmetric(
-                            insertion: .opacity.combined(with: .move(edge: .top)),
-                            removal: .opacity.combined(with: .scale(scale: 0.97))
-                        )
-                    )
+                    if !nextTasks.isEmpty {
+                        taskSection(title: "Next", tasks: nextTasks)
+                    }
                 }
             }
         }
     }
 
     private var doneSection: some View {
-        Group {
-            Text("Done")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.top, 8)
-                .padding(.leading, 2)
-                .padding(.bottom, 2)
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    isDoneExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .rotationEffect(.degrees(isDoneExpanded ? 90 : 0))
 
-            ForEach(visibleCompletedTasks) { task in
+                    Text("Done")
+                        .font(.system(size: 10.5, weight: .medium))
+
+                    Text("\(completedTasks.count)")
+                        .font(.system(size: 10, weight: .regular))
+                        .foregroundStyle(.tertiary)
+
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 9)
+                .frame(height: 36)
+            }
+            .buttonStyle(.plain)
+
+            if isDoneExpanded {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(visibleCompletedTasks) { task in
+                        TaskRowView(
+                            task: task,
+                            namespace: rowAnimation,
+                            isNewlyAdded: recentlyAddedTaskIDs.contains(task.id),
+                            onToggle: { toggleCompletion(for: task) },
+                            onTogglePin: { togglePinned(for: task) },
+                            onEdit: { beginEditing(task) },
+                            onDelete: { deleteTask(task) }
+                        )
+                        .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                    }
+
+                    if hiddenCompletedTaskCount > 0 {
+                        Button("Show \(min(hiddenCompletedTaskCount, completedTaskPageSize)) more") {
+                            visibleCompletedTaskCount += completedTaskPageSize
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 7)
+                    }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.top, 9)
+    }
+
+    private func taskSection(title: String, tasks: [DueeTask]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 7) {
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(0.55)
+                    .textCase(.uppercase)
+
+                Text("\(tasks.count)")
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundStyle(.tertiary)
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 9)
+            .frame(height: 24, alignment: .leading)
+
+            ForEach(tasks) { task in
                 TaskRowView(
                     task: task,
                     namespace: rowAnimation,
@@ -413,17 +516,40 @@ struct DueeWebRootView: View {
                     onEdit: { beginEditing(task) },
                     onDelete: { deleteTask(task) }
                 )
-                .transition(.opacity.combined(with: .scale(scale: 0.97)))
-            }
+                .transition(
+                    .asymmetric(
+                        insertion: .opacity.combined(with: .move(edge: .top)),
+                        removal: .opacity.combined(with: .scale(scale: 0.98))
+                    )
+                )
 
-            if hiddenCompletedTaskCount > 0 {
-                Button("Show \(min(hiddenCompletedTaskCount, completedTaskPageSize)) more") {
-                    visibleCompletedTaskCount += completedTaskPageSize
+                if task.id != tasks.last?.id {
+                    Divider()
+                        .opacity(0.42)
+                        .padding(.leading, 39)
+                        .padding(.trailing, 9)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .padding(.top, 4)
             }
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 6) {
+            Text("Return to add")
+
+            Spacer(minLength: 0)
+
+            Circle()
+                .fill(Color.secondary)
+                .frame(width: 4, height: 4)
+
+            Text(store.isMutating || store.isBootstrapping ? "syncing…" : "synced")
+        }
+        .font(.system(size: 9.5, weight: .regular))
+        .foregroundStyle(.tertiary)
+        .frame(height: 35)
+        .overlay(alignment: .top) {
+            Divider().opacity(0.42)
         }
     }
 
@@ -512,7 +638,7 @@ struct DueeWebRootView: View {
         }
 
         let collapsedHeight: CGFloat = 48
-        let expandedMinHeight: CGFloat = 420
+        let expandedMinHeight: CGFloat = 480
 
         if isCollapsed {
             isCollapsed = false
@@ -520,7 +646,7 @@ struct DueeWebRootView: View {
             let anchoredBottomY = collapseAnchorBottomY ?? window.frame.minY
             collapseAnchorBottomY = nil
             DispatchQueue.main.async {
-                window.minSize = NSSize(width: 360, height: expandedMinHeight)
+                window.minSize = NSSize(width: 390, height: expandedMinHeight)
                 resize(window: window, toHeight: targetHeight, anchoredToBottom: anchoredBottomY, animate: false)
             }
         } else {
@@ -529,7 +655,7 @@ struct DueeWebRootView: View {
             collapseAnchorBottomY = anchoredBottomY
             isCollapsed = true
             DispatchQueue.main.async {
-                window.minSize = NSSize(width: 360, height: collapsedHeight)
+                window.minSize = NSSize(width: 390, height: collapsedHeight)
                 resize(window: window, toHeight: collapsedHeight, anchoredToBottom: anchoredBottomY, animate: false)
                 DispatchQueue.main.async {
                     resize(window: window, toHeight: collapsedHeight, anchoredToBottom: anchoredBottomY, animate: false)
@@ -555,29 +681,35 @@ struct DueeWebRootView: View {
     private func headerCircleButton(
         systemImage: String,
         accessibilityText: String,
+        size: CGFloat = 34,
         action: @escaping () -> Void
     ) -> some View {
         Button {
             clearInputFocus()
             action()
         } label: {
-            ZStack {
-                Circle()
-                    .fill(headerButtonFill)
-
-                Circle()
-                    .stroke(headerButtonStroke, lineWidth: 0.6)
-
-                Image(systemName: systemImage)
-                    .font(.system(size: 12.5, weight: .medium))
-            }
-            .frame(width: 34, height: 34)
-            .contentShape(Circle())
+            headerCircleLabel(systemImage: systemImage, size: size)
         }
         .buttonStyle(.plain)
-        .frame(width: 34, height: 34)
+        .frame(width: size, height: size)
         .contentShape(Circle())
         .accessibilityLabel(accessibilityText)
+    }
+
+    private func headerCircleLabel(systemImage: String, size: CGFloat) -> some View {
+        ZStack {
+            Circle()
+                .fill(headerButtonFill)
+
+            Circle()
+                .stroke(headerButtonStroke, lineWidth: 0.55)
+
+            Image(systemName: systemImage)
+                .font(.system(size: size * 0.37, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
+        .frame(width: size, height: size)
+        .contentShape(Circle())
     }
 
 #if os(macOS)
@@ -973,6 +1105,6 @@ private struct DueeWebEditTaskSheetView: View {
 
 #Preview("duee web mac") {
     DueeWebRootView()
-        .frame(width: 390, height: 470)
+        .frame(width: 418, height: 582)
 }
 #endif

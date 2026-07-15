@@ -21,6 +21,113 @@ struct TaskRowView: View {
     }
 
     var body: some View {
+#if os(macOS)
+        macOSBody
+#else
+        iOSBody
+#endif
+    }
+
+#if os(macOS)
+    private var macOSBody: some View {
+        Button(action: onToggle) {
+            HStack(spacing: 11) {
+                ZStack {
+                    Circle()
+                        .strokeBorder(checkColor, lineWidth: 1.1)
+                        .frame(width: 18, height: 18)
+
+                    if task.isCompleted {
+                        Circle()
+                            .fill(Color.primary)
+                            .frame(width: 18, height: 18)
+
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(task.text)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(task.isCompleted ? .tertiary : .primary)
+                        .strikethrough(task.isCompleted, color: .secondary.opacity(0.6))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .multilineTextAlignment(.leading)
+
+                    Text(macOSDueLabelText)
+                        .font(.system(size: 10.5, weight: isOverdue ? .semibold : .regular))
+                        .foregroundStyle(task.isCompleted ? .tertiary : (isOverdue ? .primary : .secondary))
+                }
+
+                Spacer(minLength: 4)
+
+                if task.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(macOSRowFill)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .scaleEffect(isNewlyAdded ? 1.006 : 1)
+            .matchedGeometryEffect(id: task.id, in: namespace)
+        }
+        .buttonStyle(.plain)
+        .animation(.easeOut(duration: 0.22), value: isNewlyAdded)
+        .animation(.snappy(duration: 0.22, extraBounce: 0), value: task.isCompleted)
+        .onHover { isHovered = $0 }
+        .contextMenu {
+            if let onTogglePin {
+                Button(action: onTogglePin) {
+                    Label(task.isPinned ? "Unpin" : "Pin", systemImage: task.isPinned ? "pin.slash" : "pin")
+                }
+            }
+
+            Button(action: onEdit) {
+                Label("Edit", systemImage: "pencil")
+            }
+
+            Button(role: .destructive, action: onDelete) {
+                Label("Delete", systemImage: "trash")
+            }
+        }
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityHint(accessibilityHint)
+    }
+
+    private var macOSRowFill: Color {
+        guard isHovered else { return .clear }
+        return colorScheme == .dark ? .white.opacity(0.055) : .black.opacity(0.035)
+    }
+
+    private var macOSDueLabelText: String {
+        guard task.hasDueDate else { return "no date" }
+        guard !task.isCompleted else {
+            return task.dueDate.formatted(.dateTime.month(.abbreviated).day())
+        }
+
+        let dayDelta = daysFromToday ?? 0
+        if dayDelta == 0 { return "due today" }
+        if dayDelta == 1 { return "tomorrow" }
+        if dayDelta < 0 {
+            let days = abs(dayDelta)
+            return "\(days) \(days == 1 ? "day" : "days") late"
+        }
+        return task.dueDate.formatted(.dateTime.month(.abbreviated).day())
+    }
+#endif
+
+    private var iOSBody: some View {
         Button(action: onToggle) {
             HStack(spacing: 12) {
                 ZStack {

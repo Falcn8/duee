@@ -19,11 +19,11 @@ struct DueeApp: App {
 #if os(macOS)
         Window("duee", id: "main") {
             DueeWebRootView()
-                .frame(minWidth: 360, minHeight: 48)
+                .frame(minWidth: 390, minHeight: 48)
                 .preferredColorScheme(effectiveAppearanceMode.colorScheme)
                 .environment(\.dueeColorTheme, colorTheme)
         }
-        .defaultSize(width: 390, height: 470)
+        .defaultSize(width: 418, height: 582)
         .windowResizability(.automatic)
         .windowStyle(.hiddenTitleBar)
         .modelContainer(modelContainer)
@@ -76,9 +76,9 @@ struct DueeApp: App {
 @MainActor
 final class DueeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let focusedBackgroundAlpha: CGFloat = 1.0
-    private let expandedMinHeight: CGFloat = 420
-    private let defaultExpandedHeight: CGFloat = 470
-    private let minimumWindowWidth: CGFloat = 360
+    private let expandedMinHeight: CGFloat = 480
+    private let defaultExpandedHeight: CGFloat = 582
+    private let minimumWindowWidth: CGFloat = 390
     private let defaultUnfocusedBackgroundAlpha: CGFloat = 0.78
     private var didApplyLaunchWindowSizing = false
 
