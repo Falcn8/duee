@@ -14,6 +14,12 @@ A calm Apple-platform app for tracking due-date tasks with a compact floating UI
 - iCloud-backed SwiftData sync when CloudKit capability is enabled
 - translucent, always-on-top utility window
 
+## Promo Video
+
+[![Watch the 28-second duee promo video](remotion/out/duee-promo-poster.png)](remotion/out/duee-promo.mp4)
+
+[Watch the duee promo video (MP4)](remotion/out/duee-promo.mp4) · [Open the Remotion source](remotion/README.md)
+
 ## Features
 
 - Native SwiftUI + SwiftData app for macOS and iOS
